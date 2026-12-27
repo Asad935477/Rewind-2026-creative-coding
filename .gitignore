@@ -1,0 +1,9 @@
+assets/edit.dat
+assets/*.mp3
+assets/*.m4a
+assets/*.wav
+assets/*.flac
+assets/*.ogg
+assets/*.opus
+.vercel
+node_modules
