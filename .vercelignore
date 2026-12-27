@@ -1,0 +1,12 @@
+README.md
+start.cmd
+start.mjs
+prepare.html
+sound/split.js
+sound/song.js
+assets/*.mp3
+assets/*.m4a
+assets/*.wav
+assets/*.flac
+assets/*.ogg
+assets/*.opus
