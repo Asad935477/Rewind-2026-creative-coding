@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Preparing the song</title>
+<!-- Runs once, on your own computer. It makes assets/edit.dat out of the song in assets/. The hosted site never uses this page. -->
+<style>body{margin:0;height:100vh;display:grid;align-content:center;padding:6vw;font:500 20px/1.4 'Special Gothic',Helvetica,Arial,sans-serif;background:#d4ff1f;color:#0b0b0c}h1{font-size:9vw;line-height:.9;letter-spacing:-.04em;margin:0 0 3vh}p{margin:0;max-width:44ch}a{color:inherit;font-weight:700}#bar{height:24px;margin:4vh 0 2vh;background:linear-gradient(#0b0b0c,#0b0b0c) 0/0 100% no-repeat;outline:3px solid}</style>
+<h1>Preparing the song</h1><p>This happens once and takes about a minute.</p><div id="bar"></div><p id="now">Opening the file</p>
+<script type="module">
+import { analyse } from './sound/song.js'; import { fits, separate, bake } from './sound/edit.js'; import { write } from './sound/tape.js';
+const say = (words, k) => { document.querySelector('#now').textContent = words; if (k !== undefined) document.querySelector('#bar').style.backgroundSize = `${k * 100}% 100%`; };
+try {
+  const { song } = await (await fetch('assets/list.json')).json(); if (!song) throw new Error('There is no song in the assets folder yet');
+  const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch('original.dat')).arrayBuffer()), info = await analyse(buffer);
+  if (!fits(info, buffer.duration)) { say('This is a different recording. The edit only fits the one it was written for.', 1); document.querySelector('#now').insertAdjacentHTML('afterend', '<p><a href="index.html">Open the site</a></p>'); }
+  else {
+    const parts = await separate(buffer, info, (k) => say('Lifting out the lyrics', k * 0.5)), baked = await bake(parts, (k) => say('Mixing', 0.5 + k * 0.4)), blob = await write(baked, (k) => say('Saving', 0.9 + k * 0.1));
+    const ok = await fetch('assets/edit.dat', { method: 'PUT', body: blob }).then((r) => r.ok).catch(() => false);
+    if (!ok) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'edit.dat'; a.click(); throw new Error('Put the downloaded edit.dat into the assets folder'); }
+    say('Done', 1); window.finished = blob.size; if (!new URLSearchParams(location.search).has('stay')) location.replace('index.html');
+  }
+} catch (e) { console.error(e); say(e.message); window.finished = 0; }
+</script>
+</html>
