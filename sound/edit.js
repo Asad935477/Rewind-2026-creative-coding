@@ -2,13 +2,14 @@
 //   off    only the instrumental
 //   cloud  the music stays clear, the lyrics are muffled, doubled and lost in a long echo
 //   clear  the song as it is
+//   blur   from beat to beat: explicit words. The voice goes dull there, the music plays on
 // Every row is 8 bars = 32 beats = one round of the wall. The last 3 beats of a round are the freeze, when everything goes far away.
 export const PLAN = [
   { from: -8, boost: 11, lyrics: [[0, 'clear']] },                                           // the quiet intro, untouched (we enter halfway)
   { from: 0, boost: 3, lyrics: [[0, 'off']] },                                               // the riff alone
   { from: 16, boost: 1, lyrics: [[0, 'off'], [20, 'cloud']] },                               // the drums arrive, somebody is far away
-  { from: 32, lyrics: [[0, 'off'], [12, 'cloud'], [24, 'clear']] },                          // suddenly the words are here, and the freeze takes them
-  { from: 40, lyrics: [[0, 'cloud'], [8, 'clear']] },                                        // the climb
+  { from: 32, lyrics: [[0, 'off'], [12, 'cloud'], [24, 'clear']], blur: [[28.63, 31.46]] },                          // suddenly the words are here, and the freeze takes them
+  { from: 40, lyrics: [[0, 'cloud'], [8, 'clear']], blur: [[16.11, 17.78]] },                                        // the climb
   { from: 48, lyrics: [[0, 'off'], [16, 'cloud']] },                                         // the big part, without a word at first
   { from: 56, lyrics: [[0, 'clear'], [24, 'cloud']] },
   { from: 88, boost: 2, lyrics: [[0, 'cloud'], [16, 'clear'], [24, 'cloud']] },              // the floor drops away
@@ -39,7 +40,8 @@ const ROUNDS = [...PLAN, PLAN[1]], TAIL = 6; // seconds of echo that run on afte
 // Every round is mixed on its own, four at a time, and its echoes are added on top of the next one. That gives the same sound as one long mix, much sooner.
 async function mixRound(i, parts, fogged) {
   const rate = parts.rate, c = new OfflineAudioContext(2, Math.round((PHRASE * spb + TAIL) * rate), rate), from = Math.round((i < PLAN.length ? i : 1) * PHRASE * spb * rate), size = Math.round(PHRASE * spb * rate), part = (sides) => unpack(c, sides.map((d) => d.subarray(from, from + size)), rate);
-  const out = G(c, VOL * 10 ** ((ROUNDS[i].boost ?? 0) / 20)), song = G(c), lips = G(c), clear = G(c, 0), cloud = G(c, 0), air = G(c, 0.04); out.connect(c.destination); song.connect(out); lips.connect(clear).connect(out);
+  const out = G(c, VOL * 10 ** ((ROUNDS[i].boost ?? 0) / 20)), song = G(c), lips = G(c), clear = G(c, 0), cloud = G(c, 0), air = G(c, 0.04); out.connect(c.destination); song.connect(out); const open = G(c), dull = G(c, 0); lips.connect(open).connect(clear).connect(out); lips.connect(F(c, 'lowpass', 420)).connect(dull).connect(out);
+  for (const [a, b] of ROUNDS[i].blur ?? []) for (const [p, inside, after] of [[open.gain, 0, 1], [dull.gain, 0.9, 0]]) { p.setValueAtTime(after, a * spb - 0.012); p.linearRampToValueAtTime(inside, a * spb); p.setValueAtTime(inside, b * spb); p.linearRampToValueAtTime(after, b * spb + 0.015); }
   for (const [sides, to] of [[parts.music, song], [parts.voice, lips]]) { const s = c.createBufferSource(); s.buffer = part(sides); s.connect(to); s.start(); }
   // The cloud: muffle the words, make two copies that drift apart, let them bounce from side to side, and send everything into the fog.
   const deep = c.createConvolver(), mist = G(c, 0.5), soft = F(c, 'lowpass', 900, 0.9), dark = F(c, 'lowpass', 1500), body = G(c, 0.13); deep.buffer = fogged; deep.connect(mist).connect(out); body.connect(out); lips.connect(cloud).connect(F(c, 'highpass', 190)).connect(soft).connect(dark);
